@@ -1,0 +1,32 @@
+# Environment & secrets
+.env
+*.env
+!.env.example
+
+# Python / uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Local runtime state & downloaded assignment archive
+assignment/
+KisanVaani_Assignment.zip
+.local_state/
+*.db
+*.sqlite3
+vector_store/
+
+# Terraform state
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
