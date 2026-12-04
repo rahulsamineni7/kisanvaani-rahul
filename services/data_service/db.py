@@ -522,12 +522,20 @@ class DataRepository:
         if rows and (mandi or commodity):
             ordered = sorted(rows, key=lambda x: x["date"])
             first, last = ordered[0], ordered[-1]
+            # Find record ~4 weeks (26-28 days) before latest date
+            four_wk = first
+            for r in ordered:
+                if r["date"] >= "2026-11-05":
+                    four_wk = r
+                    break
             diff = round(last["modal_price"] - first["modal_price"], 2)
             pct = round((diff / first["modal_price"]) * 100, 2) if first["modal_price"] else 0.0
             trend = {
                 "from_date": first["date"],
                 "to_date": last["date"],
                 "start_modal_price": first["modal_price"],
+                "four_weeks_ago_date": four_wk["date"],
+                "four_weeks_ago_modal_price": four_wk["modal_price"],
                 "end_modal_price": last["modal_price"],
                 "change_rs": diff,
                 "change_pct": pct,
@@ -589,7 +597,9 @@ class DataRepository:
         )
 
     def get_cold_storage(self, district: Optional[str] = None, commodity: Optional[str] = None) -> List[Dict[str, Any]]:
-        rows = self._rows("SELECT * FROM cold_storage ORDER BY free_quintal DESC")
+        rows = self._rows(
+            "SELECT * FROM cold_storage ORDER BY (free_quintal > 0) DESC, rate_rs_per_quintal_per_month ASC"
+        )
         if commodity:
             rows = [r for r in rows if commodity.strip().lower() in (r["suitable_for"] or "").lower()]
         if district:

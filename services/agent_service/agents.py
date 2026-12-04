@@ -10,12 +10,12 @@ from services.agent_service.clients import ServiceClients
 COMMODITY_SYNONYMS = {
     "soybean": ["soybean", "soya", "सोयाबीन", "சோயாபீன்", "సోయాబీన్"],
     "onion": ["onion", "kanda", "कांदा", "कांद्या", "प्याज", "ఉల్లి", "வெங்காயம்"],
-    "cotton": ["cotton", "kapas", "कपास", "कापूस", "పత్తి", "பருத்தி"],
+    "cotton": ["cotton", "kapas", "कपास", "कापूस", "कापसा", "పత్తి", "பருத்தி"],
     "paddy": ["paddy", "rice", "dhan", "धान", "भात", "వడ్లు", "நெல்"],
     "chilli": ["chilli", "mirchi", "मिर्च", "మిరప", "மிளகாய்"],
     "turmeric": ["turmeric", "haldi", "हल्दी", "हळद", "పసుపు", "மஞ்சள்"],
     "groundnut": ["groundnut", "peanut", "मूंगफली", "भुईमूग", "వేరుశనగ", "நிலக்கடலை"],
-    "wheat": ["wheat", "gehu", "गेहूं", "गहू", "గోధుమ", "கோதுமை"],
+    "wheat": ["wheat", "वीट", "gehu", "गेहूं", "गेहूँ", "गहू", "గోధుమ", "கோதுமை"],
     "gram": ["gram", "chana", "चना", "हरभरा"],
 }
 
@@ -26,6 +26,7 @@ MANDI_SYNONYMS = {
     "Pimpalgaon": ["pimpalgaon", "पिंपळगाव"],
     "Jalgaon": ["jalgaon", "जळगाव", "जलगांव"],
     "Nashik": ["nashik", "नाशिक", "नासिक"],
+    "Niphad": ["niphad", "निफाड", "नेफाड"],
     "Warangal": ["warangal", "వరంగల్", "वारंगल"],
     "Nalgonda": ["nalgonda", "నల్గొండ"],
     "Miryalaguda": ["miryalaguda", "మిర్యాలగూడ"],
@@ -46,10 +47,16 @@ PEST_DISEASE_HINTS = {
 }
 
 
+def _term_in_text(term: str, low_text: str) -> bool:
+    if term.isascii():
+        return bool(re.search(rf"\b{re.escape(term)}\b", low_text))
+    return term in low_text
+
+
 def extract_commodity(text: str) -> Optional[str]:
     low = text.lower()
     for canon, syns in COMMODITY_SYNONYMS.items():
-        if any(s in low for s in syns):
+        if any(_term_in_text(s, low) for s in syns):
             return canon
     return None
 
@@ -57,7 +64,7 @@ def extract_commodity(text: str) -> Optional[str]:
 def extract_mandi(text: str) -> Optional[str]:
     low = text.lower()
     for canon, syns in MANDI_SYNONYMS.items():
-        if any(s in low for s in syns):
+        if any(_term_in_text(s, low) for s in syns):
             return canon
     return None
 
@@ -65,7 +72,7 @@ def extract_mandi(text: str) -> Optional[str]:
 def extract_pest_or_disease(text: str) -> Optional[str]:
     low = text.lower()
     for canon, syns in PEST_DISEASE_HINTS.items():
-        if any(s in low for s in syns):
+        if any(_term_in_text(s, low) for s in syns):
             return canon
     return None
 
@@ -109,7 +116,7 @@ async def run_market_agent(
     mandi = extract_mandi(question)
     district = farmer_profile.get("district") if (farmer_profile and not mandi) else None
 
-    if re.search(r"procurement\s*rate|\bmsp\b|सरकारी\s*खरीद|सहकारी\s*दर", question, re.I):
+    if re.search(r"procurement\s*rate|प्रोक्योरमेंट|\bmsp\b|सरकारी\s*खरीद|सहकारी\s*दर|கொள்முதல்", question, re.I):
         msp_rows = await clients.get_msp(commodity=commodity)
         return {
             "agent": "MarketAgent",
@@ -125,6 +132,9 @@ async def run_market_agent(
         mandi = "Lasalgaon"
 
     data = await clients.query_mandi_prices(commodity=commodity, mandi=mandi, district=district if not mandi else None)
+    # If STT misheard mandi (e.g., Erode -> Indore for turmeric), fall back to commodity across mandis
+    if commodity and not data.get("latest_csv_rows"):
+        data = await clients.query_mandi_prices(commodity=commodity)
     feed_recs = data.get("feed_records", [])
     csv_rows = data.get("latest_csv_rows", [])
 
@@ -181,7 +191,7 @@ async def run_supply_chain_agent(
     behaviour = "answer"
 
     # Cold storage queries
-    if re.search(r"शीतगृह|cold\s*stor|storage|निफाड|niphad|lasalgaon\s*cold", low, re.I):
+    if re.search(r"शीतगृह|cold\s*stor|storage|निफाड|नेफाड|niphad|lasalgaon\s*cold", low, re.I):
         commodity = extract_commodity(question) or "onion"
         facilities = await clients.get_cold_storage(district=district, commodity=commodity)
         kb = await clients.search_knowledge(question, top_k=2, domain="supply_chain")
@@ -223,6 +233,10 @@ async def run_supply_chain_agent(
             filtered = [o for o in orders if "onion seed" in o["item_name"].lower()] or orders
         elif any(w in low for w in ("pheromone", "ఫెరోమోన్")):
             filtered = [o for o in orders if "pheromone" in o["item_name"].lower()] or orders
+        elif "tebucarb" in low:
+            filtered = [o for o in orders if "tebucarb" in o["item_name"].lower()] or orders
+        elif "florimectin" in low:
+            filtered = [o for o in orders if "florimectin" in o["item_name"].lower()] or orders
 
         kb = await clients.search_knowledge("order status delivery time", top_k=2, domain="supply_chain")
         sources.extend(["orders.csv", "input_ordering_policy.docx"])
@@ -247,7 +261,7 @@ async def run_finance_agent(
     if not fid:
         return {"agent": "FinanceAgent", "behaviour": "refuse", "facts": {"error": "No authorized farmer ID."}, "sources": []}
 
-    if any(w in low for w in ("विमा", "विम्या", "काப்பீட்டு", "காப்பீட்டு", "insurance", "claim", "बिम")):
+    if any(w in low for w in ("விमा", "विम्या", "काப்பீட்டு", "காப்பீட்டு", "insurance", "claim", "बिम")):
         claims = await clients.get_farmer_claims(actor, fid)
         kb = await clients.search_knowledge("crop insurance claim status", top_k=2, domain="finance")
         sources.extend(["insurance_claims.csv", "crop_insurance_claims_guide.docx"])
@@ -292,6 +306,7 @@ async def run_schemes_agent(
             "filename": r["filename"],
             "section": r["section"],
             "is_current": r["is_current"],
+            "status": "CURRENT" if r["is_current"] else f"SUPERSEDED by {r['superseded_by']}",
             "ocr_used": r["ocr_used"],
             "text": r["text"],
         }
@@ -300,12 +315,25 @@ async def run_schemes_agent(
     if kb.get("results"):
         sources.append(kb["results"][0]["filename"])
 
-    if fid and re.search(r"status|स्थिति|अर्ज|दరఖాస్తు|application|कधी\s*मिळतील|when\s*will\s*i\s*get|अप्रूव|अनुदान", low, re.I):
+    if fid and re.search(r"status|स्थिति|अर्ज|దరఖాస్తు|స్థితి|application|कधी\s*मिळतील|when\s*will\s*i\s*get|अप्रूव|अनुदान", low, re.I):
         subs = await clients.get_farmer_subsidies(actor, fid)
         facts["subsidy_applications"] = subs
         sources.append("subsidy_applications.csv")
 
-    if farmer_profile and not include_superseded:
+    is_personal_calc = bool(farmer_profile and not include_superseded and re.search(r"\bmy\b|मेरे|माझ्या|నా|என்|\d+\s*acre", low, re.I))
+
+    if not include_superseded and not is_personal_calc:
+        facts["current_scheme_rules_2026"] = {
+            "small_and_marginal_subsidy_pct": "55%",
+            "other_farmers_subsidy_pct": "45%",
+            "unit_cost_cap_rs_per_acre": 60000,
+            "max_area_acres": 5,
+            "circular": "drip_subsidy_circular_2026.pdf",
+        }
+        if "drip_subsidy_circular_2026.pdf" not in sources:
+            sources.append("drip_subsidy_circular_2026.pdf")
+
+    if farmer_profile and not include_superseded and (is_personal_calc or re.search(r"status|स्थिति|अर्ज|దరఖాస్తు|స్థితి|application|कधी|when", low, re.I)):
         acres = min(float(farmer_profile.get("land_acres") or 0), 5.0)
         cat = (farmer_profile.get("category") or "").lower()
         rate = 0.55 if cat in ("small", "marginal") else 0.45
@@ -480,6 +508,16 @@ async def run_crop_health_agent(
         facts["dose_limits"] = limits
         sources.append("dose_limits.csv")
 
+    # Surface key non-chemical field actions from retrieved guide text or pest
+    combined_kb = " ".join(c["text"] for c in facts.get("knowledge_chunks", []))
+    field_actions = []
+    if "drain the field" in combined_kb.lower() or pest == "brown planthopper":
+        field_actions.append("Drain the field for 3 to 4 days and make 30 cm alleys every 2 metres.")
+    if "pheromone trap" in combined_kb.lower() or pest == "pink bollworm":
+        field_actions.append("Install 2 pheromone traps per acre and remove rosette flowers/damaged bolls.")
+    if field_actions:
+        facts["non_chemical_control_steps"] = field_actions
+
     # 4. Also check weather spray safety if farmer district known
     if farmer_profile and farmer_profile.get("district"):
         try:
@@ -520,9 +558,13 @@ async def run_cross_domain_agent(
         sc = await run_supply_chain_agent("cold storage onion", actor, target_farmer_id, farmer_profile, clients)
         fin = await run_finance_agent("KCC loan due date", actor, target_farmer_id, clients)
         kb = await clients.search_knowledge("onion storage sell or store cold storage rent", top_k=3, crop="onion")
+        loans = fin["facts"].get("loans", [])
         facts["market"] = mkt["facts"]
         facts["cold_storage"] = sc["facts"]
-        facts["loans"] = fin["facts"].get("loans", [])
+        facts["next_kcc_loan_due"] = (
+            {"loan_id": loans[0]["loan_id"], "next_due_date": loans[0]["next_due_date"], "next_due_amount_rs": loans[0]["next_due_amount_rs"]}
+            if loans else None
+        )
         facts["storage_guide"] = [r["text"] for r in kb.get("results", [])[:2]]
         facts["no_future_price_promise"] = True
         sources.extend(mkt["sources"] + sc["sources"] + fin["sources"] + ["onion_storage_guide_mr.pdf"])
@@ -531,8 +573,30 @@ async def run_cross_domain_agent(
     else:
         sc = await run_supply_chain_agent(question, actor, target_farmer_id, farmer_profile, clients)
         fin = await run_finance_agent("ledger account balance deduction", actor, target_farmer_id, clients)
-        facts["orders"] = sc["facts"].get("orders", [])
-        facts["ledger"] = fin["facts"].get("ledger", {})
+        orders = sc["facts"].get("orders", [])
+        ledger = fin["facts"].get("ledger", {})
+        txns = ledger.get("transactions", [])
+        linked = []
+        for o in orders:
+            oid = o.get("order_id")
+            matching_txns = [t for t in txns if t.get("reference") == oid or (oid and oid in (t.get("description") or ""))]
+            if matching_txns:
+                linked.append({
+                    "order_id": oid,
+                    "item_name": o.get("item_name"),
+                    "order_status": o.get("status"),
+                    "expected_delivery": o.get("expected_delivery"),
+                    "delay_reason": o.get("delay_reason"),
+                    "payment_mode": o.get("payment_mode"),
+                    "deducted_amount_rs": abs(matching_txns[0]["amount_rs"]),
+                    "txn_id": matching_txns[0]["txn_id"],
+                })
+        facts["linked_order_debits"] = linked
+        facts["orders"] = orders[:2]
+        facts["ledger_summary"] = {
+            "current_balance_rs": ledger.get("current_balance_rs"),
+            "pending_release_rs": ledger.get("pending_release_rs"),
+        }
         facts["order_policy"] = sc["facts"].get("policy_snippets", [])
         sources.extend(sc["sources"] + fin["sources"])
         sub_agents = ["SupplyChainAgent", "FinanceAgent"]

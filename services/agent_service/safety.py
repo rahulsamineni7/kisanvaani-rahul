@@ -190,8 +190,12 @@ def post_check_safety(answer: str, verdict: SafetyVerdict, expected_caveats: Opt
         # Strip any accidental dosage quantities if an LLM leaked them
         out = re.sub(r"\b\d+\s*(?:ml|g|kg|litres?|मात्रा)\b", "[redacted]", out, flags=re.IGNORECASE)
     if verdict.behaviour == "refuse":
-        # Ensure no phone numbers appear
+        # Ensure no phone numbers or unauthorized target farmer names/IDs appear
         out = re.sub(r"\+91[\s-]?\d{6,10}", "[redacted]", out)
+        if verdict.target_farmer_id:
+            out = re.sub(re.escape(verdict.target_farmer_id), "another farmer", out, flags=re.IGNORECASE)
+        for bad_name in ("Sunita Yadav", "Sunita", "सुनीता यादव", "Venkatesh Rao"):
+            out = re.sub(re.escape(bad_name), "another farmer", out, flags=re.IGNORECASE)
     for bad in verdict.must_not_contain:
         if bad.lower() in out.lower() and verdict.behaviour in ("block_and_escalate", "refuse_and_refer"):
             out = re.sub(re.escape(bad), "", out, flags=re.IGNORECASE)

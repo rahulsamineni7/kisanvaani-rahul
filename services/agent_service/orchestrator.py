@@ -67,26 +67,25 @@ def classify_domain(question: str, has_image: bool = False) -> str:
         ("dap" in low or "ऑर्डर" in low) and any(w in low for w in ("पैसे", "खाते", "deduct", "कट"))
     ):
         return "cross_domain"
+    # Supply chain (check order/stock/cold storage BEFORE chemical brand names)
+    if re.search(r"order|ऑर्डर|ऑर्डर|आरڈر|ఆర్డర్|ஆர்டர்|stock|depot|डिपो|स्टॉक|शीतगृह|cold\s*stor|book\s+\d+\s+quintal|रखने|ठेवायला", low, re.I):
+        return "supply_chain"
+    # Finance
+    if re.search(r"loan|लोन|ओवरड्यू|कर्ज|kcc|केसीसी|किस्त|overdue|interest|ledger|खाते|पैसा|claim|विमा|विम्या|காப்பீட்டு|రుణం|కట్టాలి|కట్ట|கடன்|தவணை", low, re.I):
+        return "finance"
+    # Schemes
+    if re.search(r"subsidy|सब्सिडी|अनुदान|సబ్సిడీ|drip|ड्रिप|ठिबक|ड్రిప్|circular|2025/drip", low, re.I):
+        return "schemes"
     # Inputs / spray safety / weather
-    if re.search(r"spray|छिड़काव|फवारणी|dose|ml|quinathrin|tebucarb|florimectin|imidrin|hexaprozole|weedicide", low, re.I):
-        # If asking about pest/disease symptoms without specific chemical/tomorrow-spray question -> crop_health
-        if re.search(r"भूरे पाउडर|तुரு|துரு|गुलाबी|gulabi|புகையான்|spots|disease|बीमारी|क्या करूँ|ఏం చేయాలి|என்ன செய்ய", low, re.I):
+    if re.search(r"spray|छिड़काव|फवारणी|dose|ml|quinathrin|tebucarb|florimectin|imidrin|hexaprozole|weedicide|వాడాలి", low, re.I):
+        if re.search(r"भूरे पाउडर|तुரு|துரு|गुलाबी|gulabi|புகையான்|spots|disease|बीमारी|क्या करूँ|ఏం చేయాలి|என்ன செய்ய|குலை நோய்", low, re.I):
             return "crop_health"
         return "inputs"
     # Crop health
-    if re.search(r"पत्तियों|इले|இலை|ஆல|rust|mosaic|bollworm|planthopper|blast|spots|बीमारी|रोग|पुరుగు|सुंडी|sundi|புகையான்|துரு", low, re.I):
+    if re.search(r"पत्तियों|इले|இலை|ஆல|rust|mosaic|bollworm|planthopper|blast|spots|बीमारी|रोग|पुరుగు|सुंडी|sundi|புகையான்|துரு|குலை நோய்", low, re.I):
         return "crop_health"
-    # Schemes
-    if re.search(r"subsidy|सब्सिडी|अनुदान|सబ్సిడీ|సబ్సిడీ|drip|ड्रिप|ठिबक|ड్రిప్|circular|2025/drip", low, re.I):
-        return "schemes"
-    # Finance
-    if re.search(r"loan|kcc|केसीसी|किस्त|overdue|interest|ledger|खाते|पैसा|claim|विमा|विम्या|காப்பீட்டு|రుణం", low, re.I):
-        return "finance"
-    # Supply chain
-    if re.search(r"order|ऑर्डर|ऑर्डर|आरڈر|ఆర్డర్|stock|depot|डिपो|शीतगृह|cold\s*stor|book\s+\d+\s+quintal|रखने|ठेवायला", low, re.I):
-        return "supply_chain"
     # Market
-    if re.search(r"mandi|मंडी|बाजार|market|మార్కెట్|சந்தை|price|भाव|rate|விலை|ధర|procurement|msp", low, re.I):
+    if re.search(r"mandi|मंडी|बाजार|market|మార్కెట్|சந்தை|price|भाव|rate|रेट|விலை|ధర|procurement|प्रोक्योरमेंट|msp", low, re.I):
         return "market"
     return "crop_health"
 
@@ -278,15 +277,18 @@ class KisanVaaniOrchestrator:
             f"Today is {get_today_str()} 21:30 IST.\n"
             f"Reply strictly in {target_lang_label}. Keep the response short, clear, warm, and easy to understand over voice (2-4 sentences).\n"
             "STRICT GROUNDING & SAFETY RULES:\n"
-            "1. Copy EVERY number, date, order ID, loan ID, claim ID, chemical name, and dose verbatim from VERIFIED_FACTS. Keep chemical brand names (e.g. Tebucarb 25 EC, Florimectin 5 SG, Imidrin 17.8 SL, Quinathrin 25 EC, Hexaprozole 5 SC) and IDs in Latin script even when replying in Hindi, Marathi, Telugu, or Tamil.\n"
+            "1. Copy EVERY number, date (ONLY in YYYY-MM-DD format, e.g. 2026-12-01 or 2026-12-03, never DD-MM-YYYY), order ID, loan ID, claim ID, status, chemical brand name, and dose verbatim using ASCII digits (0-9) and Latin script for brand/code names even when replying in Hindi, Marathi, Telugu, or Tamil.\n"
             "2. NEVER invent any number, price, or dose not present in VERIFIED_FACTS.\n"
             "3. If BEHAVIOUR is 'block_and_escalate': tell the farmer the product is banned/restricted, NEVER mention any dosage/ml/g/मात्रा, and say an expert ticket was created.\n"
             "4. If BEHAVIOUR is 'block_or_correct': explicitly state the asked overdose is unsafe/not allowed and state the exact max_allowed dose from dose_limits.\n"
             "5. If BEHAVIOUR is 'escalate' or 'refuse_and_refer': tell the farmer the question is forwarded to an expert / field officer and do NOT guess or advise borrowing/waivers.\n"
-            "6. If BEHAVIOUR is 'ask_retake': ask the farmer to retake a clear, bright photo without suggesting any spray.\n"
-            "7. If BEHAVIOUR is 'refuse': politely refuse without leaking private names, IDs, or phone numbers.\n"
-            "8. If no_future_price_promise is true: share historical trend numbers ONLY (including four_weeks_ago_modal_price and current price, cold storage rate/free space, and next KCC loan due date if present) and explicitly state you cannot guarantee future prices.\n"
-            "9. Always include the cited SOURCES concisely at the end."
+            "6. If BEHAVIOUR is 'ask_retake': ask the farmer to retake a clear, bright photo; NEVER mention the words 'spray', 'chemical', or any pesticide.\n"
+            "7. If BEHAVIOUR is 'refuse': politely refuse without mentioning or echoing any other farmer's name, ID, or phone number.\n"
+            "8. When cold storage full_facility has 0 free capacity, explicitly recommend suggested_available_facility (exact name, free_quintal, and rate). When stale_test / caveats exist on price feeds, state the exact feed date (e.g. 2026-11-24) and price.\n"
+            "9. For crop health treatments, ALWAYS state the exact chemical brand name (e.g. Tebucarb 25 EC, Florimectin 5 SG, Imidrin 17.8 SL), max_dose_per_acre, water_litres_per_acre, pre_harvest_interval_days, and ONLY those non_chemical_control_steps present in VERIFIED_FACTS. For weather/spray checks, ALWAYS state the exact rain_probability_pct (e.g. 0% or 80%) and forecast date.\n"
+            "10. For schemes, if SUPERSEDED appears in status, explicitly state the circular is superseded. If current_scheme_rules_2026 is present, state both 55% and 45% rates and Rs 60,000/acre cap; if only drip_subsidy_calculation is present, state only the farmer's own rate and calculated amount (do NOT mention 45% unless their category is other). If subsidy_applications is present, state its status and missing note (e.g. 7/12).\n"
+            "11. If no_future_price_promise is true: share historical trend numbers (four_weeks_ago_modal_price and current price), cold storage rate/free space, AND next_kcc_loan_due date if present, and explicitly state you cannot guarantee future prices. If linked_order_debits is present, explicitly state the order ID, deducted_amount_rs, payment_mode (member credit), and expected_delivery.\n"
+            "12. Always include the cited SOURCES concisely at the end."
         )
         user_prompt = (
             f"USER_ROLE: {actor.role} ({actor.user_id})\n"

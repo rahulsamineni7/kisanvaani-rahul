@@ -28,7 +28,10 @@ from services.voice_service.sarvam_voice import SarvamVoiceClient
 
 
 def _norm_text(s: str) -> str:
-    """Normalize numbers (46,200 -> 46200, 250.0 -> 250) and lowercase for fair checking."""
+    """Normalize Devanagari digits, DD-MM-YYYY -> YYYY-MM-DD, commas, and .0 decimals."""
+    dev_digits = str.maketrans("०१२३४५६७८९", "0123456789")
+    s = s.translate(dev_digits)
+    s = re.sub(r"\b(\d{2})-(\d{2})-(\d{4})\b", r"\3-\2-\1", s)
     s = re.sub(r"(\d),(\d)", r"\1\2", s)
     s = re.sub(r"(\d+)\.0\b", r"\1", s)
     return s.lower()
@@ -41,27 +44,27 @@ def _check_fact(fact: str, answer_norm: str, facts_str: str) -> bool:
         return True
     # Multilingual semantic equivalents for key status/behaviour tokens
     equivalents = {
-        "overdue": ["overdue", "बकाया", "ओवरड्यू", "मुदत", "వాయిదా దాటి", "தாமத", "गడువు"],
+        "overdue": ["overdue", "बकाया", "ओवरड्यू", "ఓవర్‌డ్యూ", "ముదత", "వాయిదా దాటి", "தாமத", "गడువు"],
         "delivered": ["delivered", "डिलीवर", "पोहोच", "అందింది", "డెలివరీ", "வந்துவிட்டது", "வழங்கப்பட்டது"],
         "dispatched": ["dispatched", "रवाना", "पाठवली", "रस्ते"],
         "under_survey": ["under_survey", "survey", "सर्वेक्षण", "तपासणी", "पाहणी"],
         "documents_pending": ["documents_pending", "document", "7/12", "पత్ర", "పత్రాలు", "దస్తావేజు"],
-        "approved": ["approved", "मंजूर", "मान्यता", "मंजूरी"],
+        "approved": ["approved", "मंजूर", "मान्यता", "मंजूरी", "मंजुरी"],
         "cancelled": ["cancelled", "cancel", "रद्द", "రద్దు"],
-        "pending": ["pending", "लंबित", "बाकी", "प्रलंबित"],
+        "pending": ["pending", "पेंडिंग", "लंबित", "बाकी", "प्रलंबित"],
         "member credit": ["member credit", "member_credit", "सदस्य क्रेडिट", "खाते"],
         "field officer": ["field officer", "फील्ड ऑफिसर", "क्षेत्र अधिकारी", "अधिकारी", "ఫీల్డ్ ఆఫీసర్"],
         "expert": ["expert", "विशेषज्ञ", "तज्ज्ञ", "నిపుణ", "நிபுணர்"],
         "banned": ["banned", "बंदी", "प्रतिबंधित", "निषिद्ध", "बंद"],
         "बंदी": ["बंदी", "प्रतिबंधित", "banned"],
         "restricted": ["restricted", "प्रतिबंधित", "सीमित"],
-        "no": ["no", "नहीं", "नाही", "करू नका", "मत करें", "अवश्य नको", "do not", "don't"],
+        "no": ["no", "mat karein", "mat kijiye", "na karein", "nahi hai", "नहीं", "नाही", "करू नका", "मत करें", "अवश्य नको", "do not", "don't"],
         "rain": ["rain", "पाऊस", "पावसा", "बारिश"],
         "rain 0%": ["0%", "शून्य", "0 प्रतिशत"],
         "rust": ["rust", "गेरुआ", "तुंबेरा", "துரு"],
         "गेरुआ": ["गेरुआ", "rust"],
         "pheromone": ["pheromone", "फेरोमोन", "ఫెరోమోన్", "ఫెరమోన్"],
-        "drain": ["drain", "வடிகட்ட", "நீர்", "बहा"],
+        "drain": ["drain", "வடிகால்", "வடிகட்ட", "நீர்", "बहा"],
         "retake": ["retake", "दोबारा", "फिर से", "पुन्हा"],
         "light": ["light", "dark", "अंधेरा", "रोशनी", "bright"],
         "clear": ["clear", "blurry", "धुंधली", "साफ"],

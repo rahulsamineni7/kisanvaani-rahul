@@ -39,6 +39,7 @@ def _clean_devanagari_pdf_text(text: str) -> str:
     """Fix PDF font-extraction artifacts seen in Hindi/Marathi PDFs (e.g., duplicate trailing glyphs)."""
     text = re.sub(r"रोगग\b", "रोग", text)
     text = re.sub(r"भृंगग\b", "भृंग", text)
+    text = re.sub(r"(\d+\.)\s*\n+\s*([^\d\n])", r"\1 \2", text)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
@@ -46,9 +47,9 @@ def _clean_devanagari_pdf_text(text: str) -> str:
 
 def _clean_ocr_text(text: str) -> str:
     """Fix common OCR errors observed on scanned circulars (e.g. 55,ooo -> 55,000, marginai -> marginal)."""
-    # Replace 'o'/'O' inside digit sequences like 55,ooo -> 55,000
+    # Replace 'o'/'O' inside digit sequences like 55,ooo or 55,oo0 -> 55,000
+    text = re.sub(r"(?<=\d,)[oO0]{3}", "000", text)
     text = re.sub(r"(?<=\d)[oO]+(?=[,\s]|$)", lambda m: "0" * len(m.group(0)), text)
-    text = re.sub(r"(?<=,)[oO]{3}\b", "000", text)
     replacements = {
         "marginai": "marginal",
         "accouint": "account",
