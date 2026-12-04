@@ -1,0 +1,118 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kisanvaani
+      POSTGRES_USER: kisanvaani
+      POSTGRES_PASSWORD: kisanvaani_dev_password
+    volumes:
+      - ./services/data_service/init_rls.sql:/docker-entrypoint-initdb.d/01_rls.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kisanvaani"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  data-service:
+    build:
+      context: .
+      dockerfile: services/data_service/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATA_PACK_DIR: /app/data/kisanvaani-data-pack
+      SQLITE_PATH: /app/.local_state/kisanvaani.db
+      FIXED_NOW: "2026-12-01T21:30:00+05:30"
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  knowledge-service:
+    build:
+      context: .
+      dockerfile: services/knowledge_service/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATA_PACK_DIR: /app/data/kisanvaani-data-pack
+      VECTOR_STORE_DIR: /app/.local_state/vector_store
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  voice-service:
+    build:
+      context: .
+      dockerfile: services/voice_service/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATA_PACK_DIR: /app/data/kisanvaani-data-pack
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  vision-service:
+    build:
+      context: .
+      dockerfile: services/vision_service/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  agent-service:
+    build:
+      context: .
+      dockerfile: services/agent_service/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATA_SERVICE_URL: http://data-service:8001
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8002
+      VISION_SERVICE_URL: http://vision-service:8005
+      FIXED_NOW: "2026-12-01T21:30:00+05:30"
+    depends_on:
+      - data-service
+      - knowledge-service
+      - vision-service
+    ports:
+      - "8004:8004"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATA_SERVICE_URL: http://data-service:8001
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8002
+      VOICE_SERVICE_URL: http://voice-service:8003
+      AGENT_SERVICE_URL: http://agent-service:8004
+      VISION_SERVICE_URL: http://vision-service:8005
+    depends_on:
+      - data-service
+      - knowledge-service
+      - voice-service
+      - vision-service
+      - agent-service
+    ports:
+      - "8000:8000"

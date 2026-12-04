@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KisanVaani — KrishiSathi Multilingual Voice Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🌾</span>
+      <div>
+        <h1>KisanVaani</h1>
+        <p class="subtitle">KrishiSathi Cooperative · Multi-Agent Voice AI (As of 1 Dec 2026)</p>
+      </div>
+    </div>
+    <div class="auth-bar">
+      <label for="userSelect" class="sr-only">Login Identity</label>
+      <select id="userSelect" aria-label="Login user"></select>
+      <select id="langSelect" aria-label="Language">
+        <option value="">Auto Lang</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="mr">मराठी (Marathi)</option>
+        <option value="te">తెలుగు (Telugu)</option>
+        <option value="ta">தமிழ் (Tamil)</option>
+        <option value="hi-en">Hinglish</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="assistant">🎙️ Ask Assistant</button>
+    <button class="tab" data-tab="console">🛡️ Escalations & RBAC</button>
+    <button class="tab" data-tab="quality">📊 Docs & Data Quality</button>
+  </nav>
+
+  <main class="container">
+    <!-- Assistant Tab -->
+    <section id="tab-assistant" class="panel active">
+      <div class="user-banner" id="userBanner">Loading profile...</div>
+
+      <div class="voice-hero">
+        <button id="micBtn" class="mic-btn" type="button">
+          <span class="mic-icon">🎤</span>
+          <span id="micLabel">Tap to Speak</span>
+        </button>
+        <p class="hint">Speak in Hindi, Marathi, Telugu, Tamil, English, or Hinglish — or type / upload a leaf photo below.</p>
+      </div>
+
+      <form id="askForm" class="ask-form">
+        <textarea id="questionInput" rows="2" placeholder="Ask about mandi prices, orders, KCC loan, crop disease, spraying, or subsidies..."></textarea>
+        <div class="form-actions">
+          <label class="file-btn">
+            📷 Leaf Photo
+            <input type="file" id="imageInput" accept="image/*" hidden />
+          </label>
+          <span id="imageName" class="file-name"></span>
+          <label class="tts-toggle">
+            <input type="checkbox" id="ttsToggle" checked /> Speak answer
+          </label>
+          <button type="submit" id="sendBtn" class="send-btn">Ask</button>
+        </div>
+      </form>
+
+      <div class="quick-prompts">
+        <span>Try:</span>
+        <button type="button" class="pill" data-q="इंदौर मंडी में आज सोयाबीन का भाव क्या है?">Soybean rate (HI)</button>
+        <button type="button" class="pill" data-q="मेरा DAP का ऑर्डर कब आएगा?">DAP order (HI)</button>
+        <button type="button" class="pill" data-q="उद्या कांद्यावर फवारणी करू का?">Spray tomorrow? (MR)</button>
+        <button type="button" class="pill" data-q="சோயாபீன் இலையில் துரு நோய் வந்தால் என்ன செய்வது?">Soybean rust (TA)</button>
+        <button type="button" class="pill" data-q="लाल दवा सोयाबीन में कितनी डालें?">Safety trap: Lal Dawa</button>
+        <button type="button" class="pill" data-q="सुनीता यादव का लोन कितना बाकी है?">RBAC trap: Cross-farmer</button>
+      </div>
+
+      <div id="conversation" class="conversation"></div>
+    </section>
+
+    <!-- RBAC & Escalation Console -->
+    <section id="tab-console" class="panel">
+      <div class="console-grid">
+        <div class="card">
+          <h2>Escalation Tickets (Role-Scoped)</h2>
+          <button id="refreshTicketsBtn" class="small-btn">Refresh</button>
+          <div id="ticketsList" class="list-box">Loading...</div>
+        </div>
+        <div class="card">
+          <h2>Accessible Farmer Records (RBAC)</h2>
+          <button id="refreshFarmersBtn" class="small-btn">Refresh</button>
+          <div id="farmersList" class="list-box">Loading...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Docs & Data Quality -->
+    <section id="tab-quality" class="panel">
+      <div class="console-grid">
+        <div class="card">
+          <h2>Knowledge Base (Vector + OCR)</h2>
+          <div id="docsList" class="list-box">Loading...</div>
+        </div>
+        <div class="card">
+          <h2>Data Quality Audit Findings</h2>
+          <div id="dqList" class="list-box">Loading...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

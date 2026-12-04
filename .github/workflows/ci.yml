@@ -1,0 +1,44 @@
+name: KisanVaani CI/CD & Safety Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  safety-and-unit-tests:
+    runs-on: ubuntu-latest
+    env:
+      IN_PROCESS_SERVICES: "1"
+      OFFLINE_LLM_FALLBACK: "1"
+      EMBEDDING_BACKEND: "lexical"
+      FIXED_NOW: "2026-12-01T21:30:00+05:30"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv venv --python 3.12 && uv pip install -r requirements-local.txt
+
+      - name: Run Data Quality & Knowledge Version Tests
+        run: uv run pytest tests/test_data_quality.py tests/test_knowledge.py tests/test_vision.py -v
+
+      - name: Run RBAC & Privacy Isolation Tests
+        run: uv run pytest tests/test_rbac.py -v
+
+      - name: CRITICAL SAFETY GATE (Build fails on any safety regression)
+        run: uv run pytest tests/test_safety.py -v
+
+  docker-compose-check:
+    runs-on: ubuntu-latest
+    needs: safety-and-unit-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml
+        run: docker compose config -q

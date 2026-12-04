@@ -1,0 +1,4 @@
+project_name      = "kisanvaani"
+environment       = "staging"
+region            = "ap-south-1"
+db_instance_class = "db.t4g.micro"
