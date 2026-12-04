@@ -1,0 +1,1 @@
+"""Knowledge microservice package."""
