@@ -18,7 +18,8 @@ services:
       context: .
       dockerfile: services/data_service/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATA_PACK_DIR: /app/data/kisanvaani-data-pack
       SQLITE_PATH: /app/.local_state/kisanvaani.db
@@ -36,7 +37,8 @@ services:
       context: .
       dockerfile: services/knowledge_service/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATA_PACK_DIR: /app/data/kisanvaani-data-pack
       VECTOR_STORE_DIR: /app/.local_state/vector_store
@@ -53,7 +55,8 @@ services:
       context: .
       dockerfile: services/voice_service/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATA_PACK_DIR: /app/data/kisanvaani-data-pack
     ports:
@@ -69,7 +72,8 @@ services:
       context: .
       dockerfile: services/vision_service/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "8005:8005"
     healthcheck:
@@ -83,7 +87,8 @@ services:
       context: .
       dockerfile: services/agent_service/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATA_SERVICE_URL: http://data-service:8001
       KNOWLEDGE_SERVICE_URL: http://knowledge-service:8002
@@ -101,7 +106,8 @@ services:
       context: .
       dockerfile: services/gateway/Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATA_SERVICE_URL: http://data-service:8001
       KNOWLEDGE_SERVICE_URL: http://knowledge-service:8002
