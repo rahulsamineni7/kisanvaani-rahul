@@ -115,5 +115,5 @@ flowchart LR
 - **Data Quality Report:** [DATA_QUALITY.md](DATA_QUALITY.md)
 - **Evaluation Report:** [EVALUATION.md](EVALUATION.md)
 - **AI Usage Log:** [AI_LOG.md](AI_LOG.md)
-- **CI/CD Safety Gate:** [.github/workflows/ci.yml](.github/workflows/ci.yml)
+- **CI/CD Pipeline (Safety Gate):** [.gitlab-ci.yml](.gitlab-ci.yml) & [ci/github-actions.yml](ci/github-actions.yml)
 - **Terraform IaC:** [infra/terraform/main.tf](infra/terraform/main.tf)
